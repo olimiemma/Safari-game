@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#2d6a4f">
+  <meta name="description" content="DSP Safari Blitz — A fun animal quiz game for Dubai Safari Park visitors">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>DSP Safari Blitz</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <!-- Minimal structural styles so the game works before Gemini adds styles.css -->
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1b4332; color: #fff; overflow-x: hidden; }
+    .screen { display: none; min-height: 100vh; padding: 1.5rem; flex-direction: column; align-items: center; }
+    .screen.active { display: flex; }
+    .hidden { display: none !important; }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.85rem 1.8rem; border: none; border-radius: 12px; font-size: 1.05rem; font-weight: 600; cursor: pointer; transition: transform 0.1s, opacity 0.15s; -webkit-tap-highlight-color: transparent; }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.4; pointer-events: none; }
+    .btn-primary { background: #52b788; color: #fff; }
+    .btn-secondary { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+    .btn-true { background: #40916c; color: #fff; font-size: 1.2rem; flex: 1; }
+    .btn-false { background: #e76f51; color: #fff; font-size: 1.2rem; flex: 1; }
+    .btn-large { padding: 1.2rem 2.5rem; font-size: 1.2rem; border-radius: 16px; width: 100%; max-width: 360px; }
+    .btn-icon { background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer; padding: 0.5rem; }
+
+    /* Typography */
+    h1 { font-size: 2rem; font-weight: 800; text-align: center; }
+    h2 { font-size: 1.5rem; font-weight: 700; text-align: center; margin-bottom: 0.5rem; }
+    h3 { font-size: 1.2rem; font-weight: 600; margin-bottom: 0.75rem; }
+    .subtitle { opacity: 0.7; text-align: center; margin-bottom: 2rem; }
+
+    /* Home */
+    .home-title { font-size: 2.5rem; font-weight: 900; margin-top: 3rem; line-height: 1.1; }
+    .home-emoji { font-size: 4rem; margin: 1.5rem 0; }
+    .home-buttons { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 360px; margin-top: 2rem; }
+
+    /* Mode cards */
+    .mode-grid { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 400px; margin-top: 1.5rem; }
+    .mode-card { background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 1.5rem; text-align: left; cursor: pointer; transition: border-color 0.2s, transform 0.1s; }
+    .mode-card:active { transform: scale(0.98); }
+    .mode-card-emoji { font-size: 2rem; margin-bottom: 0.5rem; }
+    .mode-card-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 0.3rem; }
+    .mode-card-desc { font-size: 0.9rem; opacity: 0.7; }
+
+    /* Team setup */
+    .toggle-row { display: flex; gap: 0.5rem; margin: 1.5rem 0; width: 100%; max-width: 360px; }
+    .toggle-btn { flex: 1; padding: 0.75rem; border-radius: 10px; border: 2px solid rgba(255,255,255,0.15); background: transparent; color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
+    .toggle-btn.toggle-active { background: #52b788; border-color: #52b788; }
+    .team-inputs { display: flex; flex-direction: column; gap: 0.75rem; width: 100%; max-width: 360px; margin-bottom: 1rem; }
+    .team-inputs input { padding: 0.75rem 1rem; border-radius: 10px; border: 2px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #fff; font-size: 1rem; }
+    .team-inputs input::placeholder { color: rgba(255,255,255,0.4); }
+
+    /* Category grid */
+    .category-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; width: 100%; max-width: 400px; margin-top: 1rem; }
+    .category-card { background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 1.2rem 0.8rem; text-align: center; cursor: pointer; transition: transform 0.1s; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+    .category-card:active { transform: scale(0.96); }
+    .cat-emoji { font-size: 2rem; }
+    .cat-name { font-size: 0.9rem; font-weight: 600; }
+
+    /* Blitz game */
+    .blitz-header { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 500px; margin-bottom: 1rem; }
+    .timer { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .timer-normal { color: #52b788; }
+    .timer-warning { color: #f4a261; }
+    .timer-critical { color: #e76f51; animation: pulse 0.5s infinite alternate; }
+    @keyframes pulse { to { opacity: 0.5; } }
+    .timer-bar-wrap { width: 100%; max-width: 500px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin-bottom: 1.5rem; overflow: hidden; }
+    .timer-bar { height: 100%; background: #52b788; border-radius: 3px; transition: width 1s linear; }
+    .blitz-card { background: rgba(255,255,255,0.06); border-radius: 20px; padding: 2rem 1.5rem; width: 100%; max-width: 500px; text-align: center; }
+    .blitz-animal { font-size: 0.95rem; font-weight: 600; opacity: 0.6; margin-bottom: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .blitz-statement { font-size: 1.3rem; font-weight: 600; line-height: 1.4; min-height: 3.5em; display: flex; align-items: center; justify-content: center; }
+    .blitz-buttons { display: flex; gap: 1rem; width: 100%; max-width: 500px; margin-top: 1.5rem; }
+    .score-display { font-size: 1.5rem; font-weight: 800; }
+
+    /* Fun fact overlay */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; z-index: 100; text-align: center; }
+    .result-correct { color: #52b788; font-size: 2rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .result-wrong { color: #e76f51; font-size: 2rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .funfact-answer { font-size: 1.1rem; opacity: 0.7; margin-bottom: 1rem; }
+    .funfact-text { font-size: 1.15rem; line-height: 1.5; max-width: 400px; margin-bottom: 2rem; }
+
+    /* Who Am I game */
+    .whoami-header { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 500px; margin-bottom: 1rem; }
+    .points-badge { background: rgba(255,255,255,0.1); border-radius: 20px; padding: 0.4rem 0.9rem; font-size: 0.9rem; }
+    .whoami-card { background: rgba(255,255,255,0.06); border-radius: 20px; padding: 1.5rem; width: 100%; max-width: 500px; min-height: 250px; }
+    .clue-list { list-style: none; padding: 0; }
+    .clue-item { padding: 0.8rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 1.1rem; line-height: 1.4; opacity: 1; transition: opacity 0.3s; }
+    .clue-item:last-child { border-bottom: none; }
+    .clue-new { opacity: 0; animation: fadeIn 0.3s forwards; }
+    @keyframes fadeIn { to { opacity: 1; } }
+    .whoami-buttons { display: flex; flex-direction: column; gap: 0.75rem; width: 100%; max-width: 500px; margin-top: 1.5rem; }
+    .whoami-btn-row { display: flex; gap: 0.75rem; }
+    .whoami-btn-row .btn { flex: 1; }
+
+    /* Reveal overlay */
+    .reveal-animal { font-size: 1.8rem; font-weight: 800; margin-bottom: 2rem; }
+
+    /* Team transition */
+    .transition-team { font-size: 2.5rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .transition-sub { opacity: 0.6; margin-bottom: 2rem; }
+
+    /* Results */
+    .results-winner { font-size: 2rem; font-weight: 800; margin-bottom: 1rem; text-align: center; }
+    .results-scores { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; }
+    .results-team { text-align: center; flex: 1; }
+    .results-team-name { display: block; font-size: 1rem; opacity: 0.7; margin-bottom: 0.3rem; }
+    .results-team-score { font-size: 3rem; font-weight: 800; }
+    .results-vs { font-size: 1rem; opacity: 0.5; }
+    .results-solo-score { font-size: 4rem; font-weight: 800; text-align: center; margin-bottom: 2rem; }
+    .results-review { width: 100%; max-width: 500px; margin-top: 1rem; }
+    .review-item { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 1rem; margin-bottom: 0.5rem; border-left: 4px solid; }
+    .review-correct { border-left-color: #52b788; }
+    .review-wrong { border-left-color: #e76f51; }
+    .review-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem; }
+    .review-animal { font-weight: 600; }
+    .review-badge { font-weight: 700; }
+    .review-statement, .review-answer, .review-clues { font-size: 0.85rem; opacity: 0.7; }
+    .results-buttons { display: flex; flex-direction: column; gap: 0.75rem; width: 100%; max-width: 360px; margin-top: 2rem; }
+
+    /* Settings */
+    .settings-form { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 1.5rem; margin-top: 1.5rem; }
+    .setting-group label { display: block; font-weight: 600; margin-bottom: 0.5rem; }
+    .setting-row { display: flex; align-items: center; gap: 1rem; }
+    .setting-row input[type="range"] { flex: 1; accent-color: #52b788; }
+    .setting-row span { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+    .settings-form input[type="text"] { width: 100%; padding: 0.75rem 1rem; border-radius: 10px; border: 2px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #fff; font-size: 1rem; }
+
+    /* Nav header */
+    .nav-header { display: flex; align-items: center; width: 100%; max-width: 500px; margin-bottom: 1.5rem; }
+    .nav-header h2 { flex: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- ═══════ HOME ═══════ -->
+  <div id="screen-home" class="screen active">
+    <div class="home-emoji">🦁</div>
+    <h1 class="home-title">DSP Safari Blitz</h1>
+    <p class="subtitle">Dubai Safari Park Quiz Game</p>
+    <div class="home-buttons">
+      <button id="btn-play" class="btn btn-primary btn-large">Play</button>
+      <button id="btn-settings" class="btn btn-secondary btn-large">Settings</button>
+    </div>
+  </div>
+
+  <!-- ═══════ MODE SELECT ═══════ -->
+  <div id="screen-mode" class="screen">
+    <div class="nav-header">
+      <button id="mode-back" class="btn-icon">&larr;</button>
+      <h2>Choose a Mode</h2>
+    </div>
+    <div class="mode-grid">
+      <button id="btn-blitz" class="mode-card">
+        <div class="mode-card-emoji">⚡</div>
+        <div class="mode-card-title">Safari Blitz</div>
+        <div class="mode-card-desc">True or False? Race against the clock with rapid-fire animal facts!</div>
+      </button>
+      <button id="btn-whoami" class="mode-card">
+        <div class="mode-card-emoji">🔍</div>
+        <div class="mode-card-title">Who Am I?</div>
+        <div class="mode-card-desc">Guess the animal from progressive clues — fewer clues = more points!</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════ TEAM SETUP ═══════ -->
+  <div id="screen-teams" class="screen">
+    <div class="nav-header">
+      <button id="team-back" class="btn-icon">&larr;</button>
+      <h2>Players</h2>
+    </div>
+    <div class="toggle-row">
+      <button id="btn-solo" class="toggle-btn toggle-active">Solo</button>
+      <button id="btn-teams" class="toggle-btn">2 Teams</button>
+    </div>
+    <div id="team-name-inputs" class="team-inputs hidden">
+      <input type="text" id="input-team1" placeholder="Team 1 name" maxlength="20">
+      <input type="text" id="input-team2" placeholder="Team 2 name" maxlength="20">
+    </div>
+    <button id="btn-start-category" class="btn btn-primary btn-large">Choose Category</button>
+  </div>
+
+  <!-- ═══════ CATEGORY SELECT ═══════ -->
+  <div id="screen-category" class="screen">
+    <div class="nav-header">
+      <button id="cat-back" class="btn-icon">&larr;</button>
+      <h2>Pick a Category</h2>
+    </div>
+    <div id="category-grid" class="category-grid">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+
+  <!-- ═══════ BLITZ GAME ═══════ -->
+  <div id="screen-blitz" class="screen">
+    <div class="blitz-header">
+      <span id="blitz-team-label"></span>
+      <span id="blitz-timer" class="timer timer-normal">1:00</span>
+      <span class="score-display">Score: <span id="blitz-score">0</span></span>
+    </div>
+    <div class="timer-bar-wrap">
+      <div id="blitz-timer-bar" class="timer-bar" style="width:100%"></div>
+    </div>
+    <div class="blitz-card">
+      <div id="blitz-animal-name" class="blitz-animal"></div>
+      <div id="blitz-statement" class="blitz-statement"></div>
+    </div>
+    <div class="blitz-buttons">
+      <button id="btn-true" class="btn btn-true">True</button>
+      <button id="btn-false" class="btn btn-false">False</button>
+    </div>
+
+    <!-- Fun Fact Overlay -->
+    <div id="blitz-funfact-overlay" class="overlay hidden">
+      <div id="funfact-result"></div>
+      <div id="funfact-answer" class="funfact-answer"></div>
+      <div id="funfact-text" class="funfact-text"></div>
+      <button id="btn-funfact-next" class="btn btn-primary btn-large">Next</button>
+    </div>
+  </div>
+
+  <!-- ═══════ WHO AM I? GAME ═══════ -->
+  <div id="screen-whoami" class="screen">
+    <div class="whoami-header">
+      <span id="whoami-team-label"></span>
+      <span id="whoami-round-num">1 / 10</span>
+      <span class="points-badge">Worth: <strong id="whoami-points-value">5</strong> pts</span>
+      <span class="score-display">Score: <span id="whoami-score">0</span></span>
+    </div>
+    <div class="whoami-card">
+      <h3>Who Am I?</h3>
+      <ul id="whoami-clue-list" class="clue-list">
+        <!-- Clues appear here -->
+      </ul>
+    </div>
+    <div class="whoami-buttons">
+      <div class="whoami-btn-row">
+        <button id="btn-got-it" class="btn btn-primary">Got It!</button>
+        <button id="btn-next-clue" class="btn btn-secondary">Next Clue</button>
+      </div>
+      <button id="btn-skip-animal" class="btn btn-secondary" style="width:100%">Skip</button>
+    </div>
+
+    <!-- Reveal Overlay -->
+    <div id="whoami-reveal-overlay" class="overlay hidden">
+      <div id="reveal-result"></div>
+      <div id="reveal-animal-name" class="reveal-animal"></div>
+      <button id="btn-reveal-next" class="btn btn-primary btn-large">Next</button>
+    </div>
+  </div>
+
+  <!-- ═══════ TEAM TRANSITION (shared overlay) ═══════ -->
+  <div id="team-transition" class="overlay hidden">
+    <div class="transition-sub">Get Ready!</div>
+    <div id="transition-team-name" class="transition-team"></div>
+    <div class="transition-sub">It's your turn</div>
+    <button id="btn-team-ready" class="btn btn-primary btn-large">Ready!</button>
+  </div>
+
+  <!-- ═══════ RESULTS ═══════ -->
+  <div id="screen-results" class="screen">
+    <div id="results-content">
+      <!-- Populated by JS -->
+    </div>
+    <div class="results-buttons">
+      <button id="btn-play-again" class="btn btn-primary btn-large">Play Again</button>
+      <button id="btn-go-home" class="btn btn-secondary btn-large">Home</button>
+    </div>
+  </div>
+
+  <!-- ═══════ SETTINGS ═══════ -->
+  <div id="screen-settings" class="screen">
+    <div class="nav-header">
+      <button id="settings-back" class="btn-icon">&larr;</button>
+      <h2>Settings</h2>
+    </div>
+    <div class="settings-form">
+      <div class="setting-group">
+        <label>Blitz Timer (seconds)</label>
+        <div class="setting-row">
+          <input type="range" id="setting-timer" min="30" max="120" step="10" value="60"
+            oninput="document.getElementById('timer-value-display').textContent=this.value+'s'">
+          <span id="timer-value-display">60s</span>
+        </div>
+      </div>
+      <div class="setting-group">
+        <label>Who Am I? Rounds</label>
+        <div class="setting-row">
+          <input type="range" id="setting-rounds" min="5" max="20" step="1" value="10"
+            oninput="document.getElementById('rounds-value-display').textContent=this.value">
+          <span id="rounds-value-display">10</span>
+        </div>
+      </div>
+      <div class="setting-group">
+        <label>Team 1 Name</label>
+        <input type="text" id="setting-team1" placeholder="Team 1" maxlength="20">
+      </div>
+      <div class="setting-group">
+        <label>Team 2 Name</label>
+        <input type="text" id="setting-team2" placeholder="Team 2" maxlength="20">
+      </div>
+      <button id="btn-save-settings" class="btn btn-primary btn-large">Save Settings</button>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="data.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
